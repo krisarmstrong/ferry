@@ -52,6 +52,8 @@ actor FakeWirelessADB: WirelessADBControl {
   private var connectsHeld = false
   private var heldAddresses: Set<String>?
   private var heldConnects: [UUID: CheckedContinuation<Void, Never>] = [:]
+  /// The held connects in the order they arrived.
+  private var heldOrder: [UUID] = []
   /// Set by `holdDisconnects()`: each disconnect waits, once recorded, for `releaseDisconnects()`.
   private var disconnectsHeld = false
   private var heldDisconnects: [CheckedContinuation<Void, Never>] = []
@@ -105,6 +107,7 @@ actor FakeWirelessADB: WirelessADBControl {
             continuation.resume()
           } else {
             heldConnects[id] = continuation
+            heldOrder.append(id)
           }
         }
       } onCancel: {
@@ -152,6 +155,27 @@ actor FakeWirelessADB: WirelessADBControl {
   func resumeHeldConnects() {
     for held in heldConnects.values { held.resume() }
     heldConnects = [:]
+    heldOrder = []
+  }
+
+  /// Lets the earliest connect held now go on; the others stay held.
+  func resumeOldestHeldConnect() {
+    while !heldOrder.isEmpty {
+      if let held = heldConnects.removeValue(forKey: heldOrder.removeFirst()) {
+        held.resume()
+        return
+      }
+    }
+  }
+
+  /// Lets the latest connect held now go on; the others stay held.
+  func resumeNewestHeldConnect() {
+    while !heldOrder.isEmpty {
+      if let held = heldConnects.removeValue(forKey: heldOrder.removeLast()) {
+        held.resume()
+        return
+      }
+    }
   }
 
   private func letGo(_ id: UUID) {

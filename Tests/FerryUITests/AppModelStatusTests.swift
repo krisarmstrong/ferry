@@ -167,6 +167,23 @@ struct AppModelLoginItemStatusTests {
     #expect(model.loginItem == .disabled)
   }
 
+  /// Launch reads the login item after registering the extensions, which can take a while: a
+  /// change the user makes meanwhile wins over that older answer too.
+  @Test(.timeLimit(.minutes(1))) func aChangeDuringLaunchDropsItsRead() async throws {
+    let services = FakeServices(log: log)
+    let model = model(services)
+    services.holdsNextLoginItemRead = true
+    defer { services.releaseLoginItemRead() }
+    var held = services.loginItemReadsHeld.makeAsyncIterator()
+    let launch = Task { await model.launch() }
+    try #require(await held.next() != nil)
+    model.requestOpensAtLogin(false)
+    await model.loginItemSettled()
+    services.releaseLoginItemRead()
+    await launch.value
+    #expect(model.loginItem == .disabled)
+  }
+
   @Test func removeFerryUnregistersALoginItemWaitingForApproval() async {
     let services = FakeServices(log: log)
     services.loginItem = .needsApproval

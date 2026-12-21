@@ -110,7 +110,7 @@ public enum FileTransfer {
     guard fstat(input, &info) == 0 else { throw .io("cannot inspect file: \(errorText())") }
     try LocalFile.requireSpace(UInt64(clamping: info.st_size), onVolumeOf: target)
     guard ftruncate(target, 0) == 0 else { throw .io("cannot truncate file: \(errorText())") }
-    try copy(from: input, to: target)
+    try copy(from: input, to: target, cancellation: RequestCancellation.current)
     guard fsync(target) == 0 else { throw .io("cannot flush file: \(errorText())") }
   }
 

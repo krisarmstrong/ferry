@@ -35,7 +35,7 @@ extension AppModel {
     await refresh()
     // After the first status, so the menu's devices never wait on Launch Services.
     await services.registerExtensions()
-    loginItem = await services.loginItemStatus()
+    await readLoginItem()
     considerPlatformToolsUpdate()
   }
 

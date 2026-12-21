@@ -44,6 +44,8 @@ extension AppModel {
   public func welcomeClosed() {
     welcome.isPresented = false
     welcome.openPending = false
+    // Remove Ferry has forgotten the first run, and quitting closes this window.
+    guard !removing else { return }
     services.recordMark(.welcomeFinished)
   }
 

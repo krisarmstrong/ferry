@@ -161,10 +161,13 @@ extension WirelessADB {
   /// `adb connect` to one address. The address is not served while this decides (nor while it
   /// waits for Allow). What Ferry knows, and the count of forgets, are read first, so neither the
   /// device the connect itself brings up nor a forget meanwhile is missed.
+  /// `started` is the attempt's place among connects to `endpoint`, given only when it is retried.
   func attempt(
     _ endpoint: WirelessEndpoint, for purpose: Purpose, all: [WirelessEndpoint],
-    retried: Bool = false
+    started: UInt64? = nil
   ) async -> WirelessOutcome {
+    let mine = started ?? beginAttempt(endpoint)
+    defer { if started == nil { endAttempt(endpoint) } }
     vouching.unsettle(endpoint.argument)
     var holding = false
     defer { if !holding { vouching.settle(endpoint.argument) } }
@@ -188,17 +191,19 @@ extension WirelessADB {
         log.info(
           "connecting \(endpoint.argument, privacy: .private) failed: \(detail, privacy: .private)")
         // adb can keep a connection it could not use (offline, or listed in another form).
-        await drop(endpoint)
+        await dropUnlessShared(endpoint, started: mine)
         let failure = await failure(reaching: endpoint, detail)
         // The server was replaced under it: once on the new one.
-        if failure == .serverRestarted, !retried, await serverAnswers() {
-          return await attempt(endpoint, for: purpose, all: all, retried: true)
+        if failure == .serverRestarted, started == nil, await serverAnswers() {
+          return await attempt(endpoint, for: purpose, all: all, started: mine)
         }
         return .failed(failure)
       }
     } catch {
       // adb may finish the connect after its client gave up (a timeout): nothing is kept.
-      if error != .serverUnavailable, error != .adbNotInstalled { await drop(endpoint) }
+      if error != .serverUnavailable, error != .adbNotInstalled {
+        await dropUnlessShared(endpoint, started: mine)
+      }
       return Self.failure(error)
     }
   }
@@ -362,7 +367,7 @@ extension WirelessADB {
       return .failed(.adb(detail))
     case .deviceGone:
       return .failed(.notOverUSB)
-    case .connectionClosed, .protocolViolation, .cancelled, .invalidArgument:
+    case .connectionClosed, .protocolViolation, .cancelled, .invalidArgument, .localFile:
       log.error("adb: \(String(describing: error), privacy: .private)")
       return .failed(.adb(String(describing: error)))
     }

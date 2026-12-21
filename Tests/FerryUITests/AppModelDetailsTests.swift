@@ -80,6 +80,22 @@ struct AppModelDetailsTests {
     #expect(reads == 2)
   }
 
+  /// Once the helper stops answering, the devices it reported are not known: nothing is read
+  /// from the one still expanded.
+  @Test func nothingIsReadWhileTheHelperDoesNotAnswer() async {
+    let client = client()
+    let model = await expanded(client)
+    await model.detailsSettled()
+    #expect(reads == 1)
+    client.answerStatus(with: .done)
+    await model.refresh()
+    #expect(model.agent == .unreachable)
+    clock.advance(.seconds(10))
+    model.loadExpandedDetailsIfDue()
+    await model.detailsSettled()
+    #expect(reads == 1)
+  }
+
   /// While the menu is open, the device the user expanded is read at once and every 10 s
   /// after, on the menu's 2 s cadence: at 0, 10 and 20 s of 22.
   @Test func anOpenMenuRefreshesTheExpandedDevice() async {

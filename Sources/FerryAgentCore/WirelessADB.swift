@@ -140,6 +140,12 @@ public actor WirelessADB {
   var ignored: Set<WirelessEndpoint> = []
   /// Counts forgets; `forgotten` records the count at each device's last forget.
   var forgets: UInt64 = 0
+  /// `adb connect`s under way to each address: the reconnect pass runs outside the gate, so a
+  /// user's connect can overlap it, and one failing must not drop what the other connected.
+  var attempts: [WirelessEndpoint: Int] = [:]
+  /// Counts the connects started to each address, so a failed one knows whether a later one
+  /// began, and may have connected, before it failed.
+  var attemptStarts: [WirelessEndpoint: UInt64] = [:]
   var forgotten: [DeviceID: UInt64] = [:]
   /// The devices Ferry serves now, by any method.
   let known: @Sendable () async -> [DeviceID: String]

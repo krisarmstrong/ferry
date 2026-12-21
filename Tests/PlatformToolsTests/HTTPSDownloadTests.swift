@@ -143,6 +143,27 @@ final class HTTPSDownloadTests: Sendable {
     #expect(leftovers() == [])
   }
 
+  /// A fetch cancelled before its task resumed completes the task first: the wait that then
+  /// starts still ends, with the task's outcome.
+  @Test(.timeLimit(.minutes(1))) func aTaskThatEndedBeforeTheWaitStillEndsIt() async throws {
+    let handle = try FileHandle(forWritingTo: try #require(scratchFile()))
+    defer { try? handle.close() }
+    let transfer = Transfer(handle: handle, limit: 1000)
+    let session = URLSession(configuration: Self.configuration)
+    defer { session.invalidateAndCancel() }
+    let task = session.dataTask(with: URL(string: "https://dl.google.com/ok")!)
+    transfer.urlSession(session, task: task, didCompleteWithError: URLError(.cancelled))
+
+    let failure = await withCheckedContinuation { transfer.start(task, $0) }
+
+    #expect(failure == .cancelled)
+  }
+
+  private func scratchFile() -> URL? {
+    let file = folder.appending(path: "partial")
+    return FileManager.default.createFile(atPath: file.path, contents: nil) ? file : nil
+  }
+
   /// A body that stops arriving ends at the resource timeout, worded as a download that could
   /// not finish (`offline`: "Couldn't download adb. Ferry needs an internet connection once.").
   /// Without it only the 60 s idle timeout would end it, and a host that drips bytes keeps that

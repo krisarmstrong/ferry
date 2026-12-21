@@ -7,14 +7,14 @@ import Testing
 @testable import FerryIPC
 
 /// How a parked request ended, as the agent saw it.
-private enum Seen: Sendable, Equatable {
+enum Seen: Sendable, Equatable {
   /// Its client's cancel reached it.
   case cancelled
   /// The test released it, with no cancel.
   case finished
 }
 
-private final class Flag: Sendable {
+final class Flag: Sendable {
   private let value = Atomic(false)
   var isSet: Bool { value.load(ordering: .acquiring) }
   func set() { value.store(true, ordering: .releasing) }
@@ -24,7 +24,7 @@ private final class Flag: Sendable {
 /// came first: a transfer stopped by its client, as the agent's progress handlers would. With
 /// `starts`, it says the request has its turn at the device first, as the agent does once it has
 /// the domain's gate; without, the request stays queued.
-private struct ParkingHandler: AgentHandling {
+struct ParkingHandler: AgentHandling {
   func text(for refusal: Refusal) -> String { refusal.testText }
 
   let started: AsyncStream<AgentRequest>.Continuation
@@ -51,7 +51,7 @@ private struct ParkingHandler: AgentHandling {
 }
 
 /// A client that takes the agent's messages and does nothing with them.
-private final class SilentClient: NSObject, AgentClientXPC {
+final class SilentClient: NSObject, AgentClientXPC {
   func progress(_ request: String, completed: UInt64, total: UInt64) {}
   func flush(_ request: String, reply: @escaping @Sendable () -> Void) { reply() }
   func started(_ request: String) {}
@@ -60,7 +60,7 @@ private final class SilentClient: NSObject, AgentClientXPC {
   }
 }
 
-private struct CancelHarness {
+struct CancelHarness {
   let listener = NSXPCListener.anonymous()
   let delegate: AgentListenerDelegate
   let started: AsyncStream<AgentRequest>
@@ -129,13 +129,13 @@ private struct CancelHarness {
   }
 }
 
-private func scratchFile() throws -> FileHandle {
+func scratchFile() throws -> FileHandle {
   let url = TestScratch.root.appending(path: "ferry-cancel-\(UUID().uuidString)")
   try Data().write(to: url)
   return try FileHandle(forWritingTo: url)
 }
 
-private let fetch = AgentRequest.fetch(domain: "d", id: ItemID.random())
+let fetch = AgentRequest.fetch(domain: "d", id: ItemID.random())
 private let send = AgentRequest.sendFile(DeviceID(serial: "S1"), name: "report.pdf")
 
 /// I6: a cancel reaches the agent's request, keyed by the request's identifier.

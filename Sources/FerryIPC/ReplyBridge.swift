@@ -71,7 +71,8 @@ final class ReplyDeadline: Sendable {
 
 /// Runs `start` with a reply callback and an error callback and returns whichever fires first.
 /// If the calling task is cancelled first, it returns a `CancellationError` failure at once and
-/// ignores the late reply, so a caller is never held by a request it no longer wants. With a
+/// ignores the late reply, so a caller is never held by a request it no longer wants. A reply
+/// that had already come is still returned: the stream keeps what it buffered. With a
 /// `deadline`, a reply that has not come once it has run out is a `ReplyOverdue` failure, and is
 /// ignored too.
 func awaitReply(

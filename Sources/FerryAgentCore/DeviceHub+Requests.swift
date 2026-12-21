@@ -33,7 +33,18 @@ extension DeviceHub {
   /// first, so no scan opens it meanwhile.
   public func eject(_ id: DeviceID) async {
     await swapFinished(id)
-    guard case .held = entries[id]?.holding else { return }
+    guard let listed = entries[id] else { return }
+    guard case .held = listed.holding else {
+      // An open of it may be under way: listed ejected before anything awaits, its generation
+      // moves on, so that open lets the session go; no scan lifts it until the park is done.
+      guard !ejected.contains(id) else { return }
+      ejected.insert(id)
+      ejecting.insert(id)
+      defer { ejecting.remove(id) }
+      store(listed.info, .ejected, .unheld, method: listed.method)
+      await transport.park(id)
+      return
+    }
     ejected.insert(id)
     ejecting.insert(id)
     defer { ejecting.remove(id) }

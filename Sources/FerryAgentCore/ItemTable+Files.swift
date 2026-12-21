@@ -152,8 +152,10 @@ extension ItemTable {
       Self.remove(journal)
       journalBytes = 0
     } catch {
-      // Nothing safe to append after (a partial line may be there): the next save tries again.
+      // Nothing safe to append after (a partial line may be there): the next save tries again,
+      // with or without a change since.
       snapshotBytes = 0
+      dirty = true
       log.error("saving item table failed: \(error, privacy: .private)")
     }
   }

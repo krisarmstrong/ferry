@@ -180,6 +180,23 @@ final class AgentService: NSObject, AgentXPC, Sendable {
     }
   }
 
+  /// Records the cancel of the request `id`, unless one is running under that id: a second
+  /// request under it would take the first one's cancel.
+  private func register(_ cancellation: RequestCancellation, as id: String) -> Bool {
+    running.withLock { running in
+      guard running[id] == nil else { return false }
+      running[id] = cancellation
+      return true
+    }
+  }
+
+  /// Answers a request that reused the id of one still running, and frees the slot it took.
+  private func refuseReusedID(_ reply: @Sendable (Data) -> Void) {
+    inFlight.withLock { $0 -= 1 }
+    Self.log.error("refused a request reusing the id of one still running")
+    reply(Self.encode(.failure(.io(handler.text(for: .badRequest)))))
+  }
+
   func send(
     _ request: Data, id: String, file: FileHandle?, reply: @escaping @Sendable (Data) -> Void
   ) {
@@ -207,9 +224,7 @@ final class AgentService: NSObject, AgentXPC, Sendable {
     }
     // Registered before this call returns, so a cancel, which XPC delivers after it, finds it.
     let cancellation = RequestCancellation { client?.started(id) }
-    if decoded.isCancellable {
-      running.withLock { $0[id] = cancellation }
-    }
+    if decoded.isCancellable, !register(cancellation, as: id) { return refuseReusedID(reply) }
     let reported = Reported()
     var logs: LogSink?
     if let connection {
@@ -230,7 +245,8 @@ final class AgentService: NSObject, AgentXPC, Sendable {
             }, logs: sink)
         }
       }
-      self.running.withLock { $0[id] = nil }
+      // Only its own entry: a request that is not cancellable never registered one.
+      if decoded.isCancellable { self.running.withLock { $0[id] = nil } }
       // Freed before the reply, so a client that sends again on seeing it is not refused.
       self.inFlight.withLock { $0 -= 1 }
       if reported.any, let connection {

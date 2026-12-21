@@ -42,3 +42,12 @@ private struct Lost: Error {}
   let result = await call.value
   #expect(throws: CancellationError.self) { try result.get() }
 }
+
+/// The agent answered before the caller gave up: the work is done, and the reply says so.
+@Test(.timeLimit(.minutes(1))) func aReplyThatCameBeforeTheCancelStands() async throws {
+  let call = Task {
+    withUnsafeCurrentTask { $0?.cancel() }
+    return await awaitReply { reply, _ in reply(Data([1])) }
+  }
+  #expect(try await call.value.get() == Data([1]))
+}

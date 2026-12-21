@@ -55,7 +55,7 @@ struct MTPSessionMoveCopyTests {
 }
 
 /// A request whose client has given up.
-private struct CancelledTurn: DeviceTurn {
+struct CancelledTurn: DeviceTurn {
   func takeTurn() throws(TransportError) {}
   var isCancelled: Bool { true }
 }
