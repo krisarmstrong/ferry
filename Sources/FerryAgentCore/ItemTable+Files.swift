@@ -45,6 +45,14 @@ extension ItemTable {
       guard rename(staged.path, file.path) == 0 else {
         throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
       }
+      // The rename is only on the disk once the folder is: flushed before the caller deletes
+      // the journal, or a power loss could keep the old snapshot and lose the journal.
+      let directory = open(folder.path, O_RDONLY | O_CLOEXEC)
+      guard directory >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+      defer { close(directory) }
+      guard fcntl(directory, F_FULLFSYNC) == 0 || fsync(directory) == 0 else {
+        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+      }
     } catch {
       try? FileManager.default.removeItem(at: staged)
       throw error

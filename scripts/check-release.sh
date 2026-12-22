@@ -54,7 +54,9 @@ for file in "${executables[@]}"; do
     if [[ "$links" == */opt/homebrew/* || "$links" == */usr/local/* ]]; then
       fail "$file ($arch) links a library outside the bundle and the system: $links"
     fi
-    entitlements="$(codesign -d --entitlements - --xml --arch "$arch" "$file" 2> /dev/null || true)"
+    # A slice codesign cannot read is unsigned: it fails here, not later and only for a team build.
+    entitlements="$(codesign -d --entitlements - --xml --arch "$arch" "$file" 2> /dev/null)" \
+      || fail "$file ($arch) is not signed"
     [[ "$entitlements" != *get-task-allow* ]] \
       || fail "$file ($arch) is signed with com.apple.security.get-task-allow"
   done

@@ -48,9 +48,8 @@ public protocol SystemServicing {
   func registerExtensions() async
   /// What macOS says about the helper now.
   func helperStatus() async -> HelperStatus
-  /// Whether macOS has the agent registered and enabled (`SMAppService.Status.enabled`), whether
-  /// or not launchd manages to start it.
-  func agentIsEnabled() async -> Bool
+  /// What macOS has of the agent's registration, whether or not launchd manages to start it.
+  func agentRegistration() async -> AgentRegistration
   /// Whether Ferry opens at login.
   func loginItemStatus() async -> LoginItemStatus
   func setOpensAtLogin(_ enabled: Bool) async throws
@@ -207,9 +206,13 @@ public final class SystemServices: SystemServicing {
     }.value
   }
 
-  public func agentIsEnabled() async -> Bool {
+  public func agentRegistration() async -> AgentRegistration {
     await Task.detached(priority: .utility) {
-      SMAppService.agent(plistName: Self.agentPlist).status == .enabled
+      switch SMAppService.agent(plistName: Self.agentPlist).status {
+      case .enabled: .enabled
+      case .notRegistered: .notRegistered
+      default: .off
+      }
     }.value
   }
 

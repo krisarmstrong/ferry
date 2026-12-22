@@ -86,13 +86,13 @@ final class FakeServices: SystemServicing {
     helper
   }
 
-  /// Whether macOS reports the agent enabled (`SMAppService.Status.enabled`). Answers from
-  /// `agentEnabledAnswers`, in order, come first.
-  var agentEnabled = false
-  var agentEnabledAnswers: [Bool] = []
+  /// What macOS reports of the agent's registration. Answers from `registrationAnswers`, in
+  /// order, come first.
+  var registration = AgentRegistration.off
+  var registrationAnswers: [AgentRegistration] = []
 
-  func agentIsEnabled() async -> Bool {
-    agentEnabledAnswers.isEmpty ? agentEnabled : agentEnabledAnswers.removeFirst()
+  func agentRegistration() async -> AgentRegistration {
+    registrationAnswers.isEmpty ? registration : registrationAnswers.removeFirst()
   }
 
   func registerExtensions() async {

@@ -100,7 +100,8 @@ extension AppModel {
   /// (`OS_REASON_CODESIGNING`, then `EX_CONFIG`), while `SMAppService` still says it is enabled.
   /// The restart at launch can come too early to clear it; one a few seconds later does. An
   /// agent the app cannot reach while macOS has it enabled is therefore restarted (unregistered,
-  /// which removes the job, and registered again), once per outage: a restart cuts off every
+  /// which removes the job, and registered again), once per outage. So is one whose registration
+  /// failed, which nothing else would register again before the next launch: a restart cuts off every
   /// transfer. If no agent process appears within `startChecks` polls, the job is booted out of
   /// launchd and the agent restarted once more. Then the app asks for its status a bounded
   /// number of times. Only a lost connection counts: a status the menu cancelled by closing says
@@ -111,7 +112,7 @@ extension AppModel {
   func recoverAgent() async {
     guard !Task.isCancelled, !recoveryAttempted, !removing else { return }
     recoveryAttempted = true
-    guard await services.agentIsEnabled() else {
+    guard await services.agentRegistration() != .off else {
       // Off or awaiting approval is the user's choice; look again at the next failure.
       recoveryAttempted = false
       return
@@ -125,7 +126,7 @@ extension AppModel {
       return
     }
     // Remove Ferry, or the user, may have unregistered the agent during the checks.
-    guard !removing, await services.agentIsEnabled() else {
+    guard !removing, await services.agentRegistration() != .off else {
       recoveryAttempted = false
       return
     }
@@ -135,7 +136,7 @@ extension AppModel {
   /// Restarts the agent, boots its job out if no agent process appears, then asks for its
   /// status a bounded number of times.
   private func restartUnansweringAgent() async {
-    Self.log.notice("the agent is enabled but does not answer; restarting it")
+    Self.log.notice("the agent does not answer; restarting it")
     guard await services.restartAgent() else { return }
     switch await agentStarts() {
     case nil:

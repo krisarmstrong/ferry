@@ -244,6 +244,9 @@ public actor AgentService: AgentHandling {
         await route.items.removed(path)
         return
       }
+      // Another kind of item now at the path is not the one FileProvider deletes, which is gone.
+      let observed = await route.items.observed(current)
+      guard observed.id == id else { return }
       if path.isInPackageFolder(isFolder: current.kind == .folder) { throw .readOnly(path) }
       // Everything the delete was checked against: the device deletes only those.
       var checked = [current]
@@ -251,7 +254,7 @@ public actor AgentService: AgentHandling {
       case .file:
         // Compared as FileProvider holds it: at the size a download delivered, if the device
         // still lists the file with the stale size it had then.
-        if let base, !ContentVersion(await route.items.observed(current).item).matches(base) {
+        if let base, !ContentVersion(observed.item).matches(base) {
           throw .changedOnDevice(path)
         }
       case .folder:

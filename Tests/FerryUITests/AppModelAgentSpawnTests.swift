@@ -67,7 +67,7 @@ struct AppModelAgentSpawnTests {
 
   private func stuck(_ services: FakeServices) -> UnspawnedAgent {
     let agent = UnspawnedAgent(FakeClient(log: log))
-    services.agentEnabled = true
+    services.registration = .enabled
     services.agentRunning = { agent.isRunning }
     return agent
   }
@@ -129,7 +129,7 @@ struct AppModelAgentSpawnTests {
   /// A restart that starts the agent is never followed by a bootout.
   @Test func aRunningAgentIsNeverBootedOut() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     let model = model(FlakyClient(FakeClient(log: log), failures: 2), services)
     await model.launch()
     #expect(log.all.contains("restartAgent"))
@@ -140,7 +140,7 @@ struct AppModelAgentSpawnTests {
   @Test(.timeLimit(.minutes(1)))
   func aSlowLiveAgentIsWaitedFor() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     let agent = SlowAgent(FakeClient(log: log))
     let model = model(agent, services)
     let read = Task { await model.readStatus() }
@@ -156,7 +156,7 @@ struct AppModelAgentSpawnTests {
   @Test func aHelperTurnedOffIsShownNotWaitedOn() async {
     let services = FakeServices(log: log)
     let agent = stuck(services)
-    services.agentEnabled = false
+    services.registration = .off
     services.helper = .requiresApproval
     let model = model(agent, services)
     await model.launch()
@@ -186,7 +186,7 @@ struct AppModelAgentSpawnTests {
   @Test(.timeLimit(.minutes(1)))
   func aRemovalUnderWayRestartsNothing() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     services.holdsUnregister = true
     let model = model(FlakyClient(FakeClient(log: log), failures: 1000), services)
     let removal = Task { await model.removeFerry() }
@@ -201,7 +201,7 @@ struct AppModelAgentSpawnTests {
   /// Ferry, unregistered it): it is not restarted.
   @Test func anAgentDisabledDuringTheChecksIsNotRestarted() async {
     let services = FakeServices(log: log)
-    services.agentEnabledAnswers = [true, false]
+    services.registrationAnswers = [.enabled, .off]
     let model = model(FlakyClient(FakeClient(log: log), failures: 1000), services)
     await model.refresh()
     #expect(!log.all.contains("restartAgent"))
