@@ -235,7 +235,7 @@ public actor ADBSync {
           try file.write(contentsOf: chunk)
         } catch {
           await stream.close()
-          throw .failed("could not write the received data: \(error.localizedDescription)")
+          throw .localFile("could not write the received data: \(error.localizedDescription)")
         }
         received += UInt64(length)
         // A file still being written may grow; one that grows without end is not a file. The
@@ -269,7 +269,7 @@ public actor ADBSync {
       total = try file.seekToEnd() - start
       try file.seek(toOffset: start)
     } catch {
-      throw .failed("could not size the file to send: \(error.localizedDescription)")
+      throw .localFile("could not size the file to send: \(error.localizedDescription)")
     }
     try await request("SEND", target)
     var sent: UInt64 = 0
@@ -279,7 +279,7 @@ public actor ADBSync {
         chunk = try file.read(upToCount: Self.chunkLimit) ?? Data()
       } catch {
         await stream.close()
-        throw .failed("could not read the file to send: \(error.localizedDescription)")
+        throw .localFile("could not read the file to send: \(error.localizedDescription)")
       }
       guard !chunk.isEmpty else {
         await stream.close()

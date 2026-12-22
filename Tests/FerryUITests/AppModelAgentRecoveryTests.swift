@@ -77,7 +77,7 @@ struct AppModelAgentRecoveryTests {
 
   @Test func anEnabledAgentThatCannotBeReachedIsRestartedOnce() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     let client = FlakyClient(FakeClient(log: log), failures: 2)
     let model = model(client, services)
     await model.launch()
@@ -89,11 +89,22 @@ struct AppModelAgentRecoveryTests {
     #expect(model.agent == .running)
   }
 
+  /// The registration at launch failed: the agent is registered again, as a restart, rather than
+  /// left unregistered until Ferry is relaunched.
+  @Test func anAgentWhoseRegistrationFailedIsRegisteredAgain() async {
+    let services = FakeServices(log: log)
+    services.registration = .notRegistered
+    let model = model(FlakyClient(FakeClient(log: log), failures: 2), services)
+    await model.launch()
+    #expect(log.all.contains("restartAgent"))
+    #expect(model.agent == .running)
+  }
+
   /// A call in flight when launchd relaunched the agent fails once; the next one reaches it, so
   /// nothing is restarted.
   @Test func oneLostCallIsAskedAgainBeforeAnyRestart() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     let model = model(FlakyClient(FakeClient(log: log), failures: 1), services)
     await model.launch()
     #expect(!log.all.contains("restartAgent"))
@@ -103,7 +114,7 @@ struct AppModelAgentRecoveryTests {
   /// A status cut short by the menu closing is no sign of a stuck agent.
   @Test func aCancelledRefreshRestartsNothing() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     let model = model(FlakyClient(FakeClient(log: log), failures: 1000), services)
     let refresh = Task { await model.refresh() }
     refresh.cancel()
@@ -114,7 +125,7 @@ struct AppModelAgentRecoveryTests {
   /// Turned off, or waiting for approval: the user's setting, not a stuck job.
   @Test func anAgentMacOSDoesNotHaveEnabledIsLeftAlone() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = false
+    services.registration = .off
     let model = model(FlakyClient(FakeClient(log: log), failures: 2), services)
     await model.launch()
     #expect(!log.all.contains("restartAgent"))
@@ -124,7 +135,7 @@ struct AppModelAgentRecoveryTests {
   /// The app itself was replaced: the new agent refuses this copy, which only a relaunch fixes.
   @Test func aReplacedAppDoesNotRestartTheAgent() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     services.replaced = true
     let model = model(FlakyClient(FakeClient(log: log), failures: 2), services)
     await model.launch()
@@ -136,7 +147,7 @@ struct AppModelAgentRecoveryTests {
   /// another only once the agent has answered and gone away again.
   @Test func oneRestartPerOutageWithBoundedChecks() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     let client = FlakyClient(FakeClient(log: log), failures: 1000)
     let model = model(client, services)
     await model.launch()
@@ -160,7 +171,7 @@ struct AppModelAgentRecoveryTests {
   @Test(.timeLimit(.minutes(1)))
   func closingTheMenuDuringTheSecondCheckRestartsNothing() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     let model = model(HeldSecondStatusClient(log: log), services)
     let refresh = Task { await model.refresh() }
     while !log.all.contains("status held") { await Task.yield() }
@@ -174,7 +185,7 @@ struct AppModelAgentRecoveryTests {
   @Test(arguments: [TransportError.agentNotResponding, .io("bad response from agent")])
   func aLiveAgentsFailuresRestartNothing(_ error: TransportError) async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     let model = model(FlakyClient(FakeClient(log: log), failures: 1000, error: error), services)
     await model.launch()
     await model.refresh()
@@ -185,7 +196,7 @@ struct AppModelAgentRecoveryTests {
   /// The menu refreshes every 2 s and after each action: refreshes that overlap restart once.
   @Test func overlappingRefreshesRestartOnce() async {
     let services = FakeServices(log: log)
-    services.agentEnabled = true
+    services.registration = .enabled
     let model = model(FlakyClient(FakeClient(log: log), failures: 1000), services)
     async let first: Void = model.refresh()
     async let second: Void = model.refresh()

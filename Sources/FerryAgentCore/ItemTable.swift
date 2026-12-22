@@ -231,9 +231,15 @@ actor ItemTable {
 
   /// `item` is the state of the item `id` after Ferry changed it in place (renamed, moved, or
   /// replaced its contents, after `moved` for the first two). Recorded as a change.
-  func changed(_ item: RemoteItem, id: ItemID) -> ProviderEntry {
+  func changed(_ item: RemoteItem, id: ItemID, keepsContents: Bool = true) -> ProviderEntry {
     defer { save() }
-    put(Record(path: item.path, item: item, listed: records[id]?.listed ?? false), for: id)
+    // A rename or move keeps the contents, and the device the stale size it lists for them; new
+    // contents end any correction.
+    let received = keepsContents ? records[id]?.received : nil
+    let item = Self.corrected(item, by: received)
+    var record = Record(path: item.path, item: item, listed: records[id]?.listed ?? false)
+    record.received = received.flatMap { $0.modified == item.modified ? $0 : nil }
+    put(record, for: id)
     bind(item.path, to: id)
     let entry = entry(item, id: id)
     changeLog.record(.updated(entry))

@@ -319,7 +319,8 @@ public actor ADBTools {
     case .failed(let message)
     where message.contains("offline") || message.contains("unauthorized"):
       .deviceDisconnected
-    case .failed(let message), .protocolViolation(let message), .invalidArgument(let message):
+    case .failed(let message), .protocolViolation(let message), .invalidArgument(let message),
+      .localFile(let message):
       .io(message)
     }
   }

@@ -15,6 +15,8 @@ public enum ADBError: Error, Equatable, Sendable {
   case cancelled
   /// An argument the device's shell cannot carry intact (it holds a NUL byte).
   case invalidArgument(String)
+  /// Reading or writing the file on this Mac failed mid-transfer: no fault of the device.
+  case localFile(String)
 }
 
 public struct ADBDevice: Sendable, Equatable {

@@ -294,6 +294,9 @@ extension ADBSession {
       return .deviceDisconnected
     case .failed(let message):
       return await deviceFailure(message, step)
+    case .localFile(let message):
+      // The device is not asked whether it is still there: the fault is on this Mac.
+      return .io("\(step.name) failed: \(message)")
     case .connectionClosed, .protocolViolation:
       return await reachable() ? .io("\(step.name) failed: \(error)") : .deviceDisconnected
     }

@@ -28,6 +28,8 @@ extension MTPSession {
         of: entry, at: path, depth: 0, DeleteWalk(top: path, checked: checked, storage: raw))
       do throws(TransportError) {
         for object in doomed {
+          // A large folder is many deletes: a cancelled request stops between them.
+          if DeviceTurns.current?.isCancelled == true { throw .cancelled }
           try await device.delete(objectID: object)
         }
       } catch {

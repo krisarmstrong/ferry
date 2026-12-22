@@ -1,6 +1,7 @@
 # Ferry V1 readiness
 
-Where Ferry stands against a 1.0 release, as of `main` at e8a301e (release 0.6.0, 2026-11-22).
+Where Ferry stands against a 1.0 release, as of `main` at 90ac189 (release 0.7.0, a pre-release,
+2026-11-25) with #59 (stable identifiers) and #61 (V1 code review fixes) on top, 2026-12-21.
 For each area: what is done, how it is verified, and what is still open. The last section lists
 the checks only the owner can run, on real devices and Macs.
 
@@ -15,14 +16,15 @@ Legend: **Done** is in `main` and verified as stated. **Open** must land before 
 
 | Area | State | Open before 1.0 |
 |---|---|---|
-| Security | Strong | Nothing; secret scanning in CI is Later |
-| Concurrency | Strong in tests, not re-audited | Reentrancy review of the three main actors |
+| Security | Strong | Nothing |
+| Concurrency | Reviewed twice | Nothing in code (#48, then the V1 review in #61) |
 | Performance | Done in code | Release-build and real-device numbers (owner checks 3, 5, 6) |
-| Accessibility | Good in code | Warning severity for VoiceOver; arrow keys; larger text; live pass |
-| Localization | English; Spanish in progress | L14 in progress (Spanish) |
-| UX and copy | Good | One local-file failure reads as a device failure; the stray duplicate after a refused create |
+| Accessibility | Done in code | Live VoiceOver and keyboard pass (owner check 7) |
+| Localization | English and Spanish | Nothing |
+| UX and copy | Good | The stray duplicate after a refused create (owner checks 15, 16) |
 | Docs and legal | Done | Nothing |
 | Packaging | Done | macOS 26 never run live; DMG window never checked on screen |
+| Release path | Blocked outside the code | GitHub Actions billing; merge #59 and #61; see Release path |
 
 ## Security
 
@@ -88,16 +90,25 @@ Legend: **Done** is in `main` and verified as stated. **Open** must land before 
   the agent, and boots the job out once if no agent process appears. *Verified:*
   `AppModelAgentSpawnTests`; live, a team-signed build over Developer ID 0.4.0 restarted its
   agent by itself (the bootout fallback is covered by tests only).
-
-**Open**
-- A reentrancy and cancellation review of `DeviceHub`, `DomainController` and `WirelessADB`.
-  No audit has re-read them for state that changes across an `await`; only the session gate's
-  non-reentrancy is documented (`OperationGate.swift`).
-
-**Done**
 - A client may have at most 128 requests in flight per connection (L1); the next is refused with a
   reply, never dropped. *Verified:* `AgentListenerDelegate.maxInFlightPerConnection`,
   `AgentInFlightCapTests`.
+- A reentrancy and cancellation review of `DeviceHub`, `DomainController` and `WirelessADB`
+  (#48), and a second pass in the V1 code review (#61): an eject while a device opens now keeps
+  it ejected, and a failed Wi-Fi connect no longer drops an endpoint an overlapping connect
+  brought up. *Verified:* `DeviceHubEjectTests`, `WirelessADBOverlapTests`.
+- A request reusing the id of one still running is refused, so its cancel cannot reach the
+  wrong request (#61). *Verified:* `AgentRequestIDTests`.
+- An agent whose registration failed is registered again when it does not answer, instead of
+  waiting for the next launch (#61). *Verified:* `AppModelAgentRecoveryTests`.
+- A delete removes only the item it names: another kind of item now at its path is left
+  (#61). *Verified:* `AgentDeleteKindTests`. The item table flushes its folder after the
+  snapshot's rename, so a power loss cannot keep the old snapshot without the journal.
+
+**Later**
+- `DomainController` handles one domain's work at a time, so a slow device can hold back
+  another's reconnect. Rare with one device attached; needs a per-domain queue.
+- Test clocks: one time source per ADB type and the remaining real-time polls (#35).
 
 ## Performance
 
@@ -115,11 +126,8 @@ Legend: **Done** is in `main` and verified as stated. **Open** must land before 
   after about 10 minutes without a request (`ChangeWatch.swift`, `idlePasses`). *Verified:*
   `ChangeWatchIdleTests` (`relistingStopsOnceNothingUsesTheDevice`, `aRequestResumesRelisting`).
 
-**Later**
-- The Wi-Fi rediscovery poll runs `adb devices` every 30 s even when no device is remembered:
-  `offerFromMDNS()` lists adb's devices before it checks for remembered ones
-  (`WirelessADB+Connecting.swift`, `pollMDNS` and `offerFromMDNS`). Return early when nothing is
-  remembered. (L3)
+- The Wi-Fi rediscovery poll returns before listing adb's devices when no device is remembered
+  (L3, #48): `offerFromMDNS()` in `WirelessADB+Connecting.swift`.
 
 ## Accessibility
 
@@ -144,7 +152,7 @@ Legend: **Done** is in `main` and verified as stated. **Open** must land before 
   neither fonts nor `@ScaledMetric` on macOS (checked in a snapshot), so the widths stay.
   *Verified:* `MenuAccessibilityTests` (`aLongRowTitleWraps`, `aLongDeviceNameWraps`).
 
-**Open**
+**Open (owner check 7)**
 - Menu keys (L7), in code and unchecked live: the arrows move the key focus between rows as
   Tab does, Return or Space activates the focused row, Escape closes the menu
   (`MenuKeyboard.swift`). Without Keyboard navigation the rows make themselves focusable. Only
@@ -158,10 +166,9 @@ Legend: **Done** is in `main` and verified as stated. **Open** must land before 
 - User-facing text lives in String Catalogs, one per module; sizes use the system byte-count
   formatter; device-supplied text is escaped before display.
 
-**In progress (Spanish)**
-- A Spanish translation, plural variants, the hard-coded " – SD card" suffix
-  (`DomainNaming.swift`), capture file names (`CaptureFiles.swift`) and the joined sentence in
-  `FinderSender.swift`. (L14)
+- Spanish ships alongside English (L14, #46): every string in every module's catalog has a
+  Spanish entry, with plural variants, the SD card suffix, capture file names and Finder's
+  joined sentence localized.
 
 ## UX and copy
 
@@ -202,7 +209,8 @@ Legend: **Done** is in `main` and verified as stated. **Open** must land before 
   the same bytes (`AgentService+Transfers.swift`, `AgentTransferIntegrityTests`); confirm on
   hardware (owner checks 15 and 16) that no `name 2` appears.
 
-**Done**
+- A local file that cannot be read or written during an adb transfer is reported as an I/O
+  failure on the Mac, not blamed on the device (#61, `ADBError.localFile`).
 - Install App… says "The file can’t be read." when the chosen `.apk` cannot be opened, not a
   device failure (M2, residual). *Verified:* `AppModelToolsTests`.
 - Update Ready — Restart Ferry (L15): once Sparkle holds a downloaded update, the menu offers it
@@ -244,6 +252,31 @@ Legend: **Done** is in `main` and verified as stated. **Open** must land before 
   run on macOS 27. Test on 26 (owner check 1) or raise the minimum. (M7)
 - The DMG window's layout was never checked on screen in Finder (`scripts/dmg-settings.py`
   says so). Owner check 17.
+
+## Release path
+
+**Done**
+- release-please, the signed and notarized build, the DMG and the appcast have shipped every
+  release since 0.2.1. `docs/RELEASING.md` now says how to cut a candidate and then 1.0.0
+  (`Release-As: 1.0.0`), and why a prerelease version such as `1.0.0-rc.1` must not be used.
+- The release check fails a binary codesign cannot read, rather than passing it (#61).
+
+**Open, owner only**
+- GitHub Actions is stopped by a billing problem on the account, so no CI run and no release
+  can start. Fix it first.
+- Merge #59, then #61 (stacked on it), and the Dependabot bump #60.
+- Cut the candidate (the next 0.7.x), keep it off the feed, run the owner checks below on it,
+  then release 1.0.0.
+
+**Later**
+- A move whose copy stalls is answered "busy" while the device may still finish it; the table
+  then learns the new path only from the next listing.
+- The Finder menu offers Send and Install for items it then refuses (a folder, a package); the
+  refusal comes as a notification after the click.
+- The Finder extension reads files through a read-only sandbox exception for `/`, because
+  Finder hands it URLs without sandbox access.
+- A device edit of the same size within the same second as the Mac's copy is not seen as a
+  change: MTP and adb report dates to the second.
 
 ## Owner-only checks
 
@@ -306,3 +339,9 @@ action; for I5, the item-table journal is created 0600 and the snapshot keeps th
 under `~/Library` (0700). The audit changed no code and did not launch Ferry, so start-up, memory
 and live accessibility are the owner checks above. This page was re-verified against `main` at
 e8a301e on 2026-11-22.
+
+The V1 code review of 2026-12-21 (#61) read every module for actor reentrancy, cancellation,
+transfer integrity and error mapping, then reviewed its own fixes a second time. Its fixes carry
+a test each. Left on purpose: the `DomainController` queue above; the Wi-Fi gate held while
+startup adoption runs (once per launch); and pulls over 4 GB from a device without adb's
+`stat_v2` (Android 7 or older; NetAlly units run 8.1).

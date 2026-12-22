@@ -137,7 +137,7 @@ extension AgentService {
         return try await keepDevice(
           entry, onConflict, mac: scratch, on: route, report: progress)
       }
-      return .entry(await route.items.changed(item, id: id))
+      return .entry(await route.items.changed(item, id: id, keepsContents: false))
     }
   }
 }

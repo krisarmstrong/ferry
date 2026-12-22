@@ -70,6 +70,11 @@ final class FakeClient: AgentSending {
     status.withLock { $0 = reply }
   }
 
+  /// Answers `.status` with `response` from now on, as an agent that cannot report its status.
+  func answerStatus(with response: AgentResponse) {
+    status.withLock { $0 = response }
+  }
+
   /// What the agent answers to the next tool request, after reporting `progress`.
   func setTool(
     _ response: AgentResponse, progress: [(UInt64, UInt64)] = [], writes bytes: Data = Data()

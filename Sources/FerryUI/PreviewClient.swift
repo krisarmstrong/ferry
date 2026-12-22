@@ -65,7 +65,7 @@ private final class PreviewServices: SystemServicing {
   func bootOutAgent() async {}
   func agentIsRunning() async -> Bool { true }
   func registerExtensions() async {}
-  func agentIsEnabled() async -> Bool { true }
+  func agentRegistration() async -> AgentRegistration { .enabled }
   func helperStatus() async -> HelperStatus { .allowed }
   func loginItemStatus() async -> LoginItemStatus { .disabled }
   func setOpensAtLogin(_ enabled: Bool) async {}

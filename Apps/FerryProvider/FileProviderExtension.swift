@@ -193,6 +193,8 @@ private func answer<T: Sendable>(
       // FileProvider accepts only its own and Cocoa's error domains.
       result = .failure(ErrorMapping.forFileProvider(error))
     }
+    // An empty file reports no bytes, and a progress of 0 of 0 never reads as finished.
+    if progress.totalUnitCount <= 0 { progress.totalUnitCount = 1 }
     progress.completedUnitCount = progress.totalUnitCount
     complete.value(result)
   }

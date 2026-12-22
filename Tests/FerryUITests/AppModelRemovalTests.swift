@@ -30,6 +30,16 @@ extension AppModelTests {
       ])
   }
 
+  /// Quitting closes an open welcome: closing it then must not record the first run that
+  /// Remove Ferry just forgot, or a reinstall would skip the welcome.
+  @Test func theWelcomeClosedByRemovalLeavesTheFirstRunForgotten() async {
+    let services = FakeServices(log: log)
+    let model = AppModel(client: FakeClient(log: log), services: services)
+    await model.removeFerry()
+    model.welcomeClosed()
+    #expect(services.marks.isEmpty)
+  }
+
   @Test func removeFerryQuitsWhenOnlyTheLoginItemRemains() async {
     let services = FakeServices(log: log)
     services.failLoginItem = true

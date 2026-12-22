@@ -119,6 +119,25 @@ out the tag, so a fix on `main` never reaches it, and the tag cannot be moved to
 The orphaned `vX.Y.Z` tag stays, which is harmless: no release names it. Removing it means
 editing the ruleset for a moment.
 
+## A release candidate, then 1.0.0
+
+Versions are plain `X.Y.Z`. Never give release-please a prerelease version such as
+`1.0.0-rc.1`. The workflow's tag checks refuse it after release-please has already made the
+draft and the tag, which the `v*` ruleset then keeps. `CFBundleVersion` would also stop being
+numeric.
+
+1. **Candidate.** Let release-please cut the next 0.x release as usual. Once it is published,
+   keep it off the update feed while it is tested: `gh release edit vX.Y.Z --prerelease` and
+   `gh release edit vPREVIOUS --latest`. The publish job makes every release the latest, so it
+   is offered for the minutes until then; copies check once a day, so few see it. Installed
+   copies then stay on the previous release, and
+   testers install the candidate from its DMG. Run the owner checks in `docs/V1-READINESS.md`
+   on it. A fix found then ships as the next 0.x candidate.
+2. **1.0.0.** Merge a commit whose message ends with the footer `Release-As: 1.0.0`, for
+   example an empty `chore: release 1.0.0` commit. release-please's next release PR then
+   proposes 1.0.0, and the release goes out as the latest like any other. Without the footer,
+   release-please stays below 1.0 (`bump-minor-pre-major`).
+
 ## Rolling back
 
 Sparkle never installs an older version over a newer one. To stop a bad release from being

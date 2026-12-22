@@ -61,7 +61,7 @@ extension AppModel {
   /// Starts reading the expanded device's details, unless they are being read or were asked for
   /// in the last 10 s.
   func loadExpandedDetailsIfDue() {
-    guard case .device(let id)? = expansion.expanded,
+    guard agent == .running, case .device(let id)? = expansion.expanded,
       let device = devices.first(where: { $0.id == id }), DevicePresentation.offersTools(device)
     else { return }
     let now = now()

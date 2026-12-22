@@ -81,11 +81,14 @@ public enum HTTPSDownload {
 /// One download's session delegate: writes what arrives, counts it against the limit, and
 /// reports how the transfer ended, once. The first reason to stop wins: a refused redirect stays
 /// `insecureAddress` though the session then delivers the 3xx.
-private final class Transfer: NSObject, URLSessionDataDelegate, Sendable {
+final class Transfer: NSObject, URLSessionDataDelegate, Sendable {
   private struct State {
     var received = 0
     var failure: PlatformToolsError?
     var continuation: CheckedContinuation<PlatformToolsError?, Never>?
+    /// The task finished before `start` was waiting on it: a fetch cancelled before its task
+    /// resumed completes the task at once.
+    var completed = false
   }
 
   private let handle: FileHandle
@@ -100,8 +103,16 @@ private final class Transfer: NSObject, URLSessionDataDelegate, Sendable {
   func start(
     _ task: URLSessionTask, _ continuation: CheckedContinuation<PlatformToolsError?, Never>
   ) {
-    state.withLock { $0.continuation = continuation }
-    task.resume()
+    let finished = state.withLock { state -> PlatformToolsError?? in
+      if state.completed { return .some(state.failure) }
+      state.continuation = continuation
+      return .none
+    }
+    if let failure = finished {
+      continuation.resume(returning: failure)
+    } else {
+      task.resume()
+    }
   }
 
   /// Records why the transfer stops, unless it already has a reason.
@@ -160,6 +171,8 @@ private final class Transfer: NSObject, URLSessionDataDelegate, Sendable {
       let failure =
         state.failure ?? (error as? URLError).map(HTTPSDownload.failure)
         ?? (error == nil ? nil : .downloadFailed)
+      state.failure = failure
+      state.completed = true
       return (state.continuation, failure)
     }
     continuation?.resume(returning: failure)

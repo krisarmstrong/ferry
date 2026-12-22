@@ -23,7 +23,8 @@ public struct MenuContent: View {
     VStack(alignment: .leading, spacing: 0) {
       header
       statusRows
-      devices
+      // Without an answer from the helper the device list is not known.
+      if model.agent == .running { devices }
       MenuSeparator()
       if model.agent == .running, model.adbStatus != nil {
         NetworkFormRows(model: model)

@@ -123,4 +123,30 @@ struct StaleSizeFetchTests {
     }
     #expect(listed.map(\.item.size) == [40])
   }
+
+  /// Renaming the file keeps its contents, so Finder keeps the size that arrived, not the
+  /// stale one the device still lists.
+  @Test func aRenamedFileKeepsTheSizeThatArrived() async throws {
+    let device = await makeDevice("A")
+    let storage = storageID(device)
+    let file = try path("/global.o")
+    try await device.seed(file, in: storage, contents: Data(count: 40))
+    await device.reportSize(32, for: file)
+    let harness = try AgentHarness(devices: [device])
+    defer { harness.finish() }
+    _ = await harness.manager.waitForCalls(1)
+    let domain = domainID(device)
+    let id = try await harness.id(file, in: domain)
+    let (_, handle) = try harness.writable("out", "")
+    _ = await harness.service.handle(.fetch(domain: domain, id: id), file: handle)
+
+    let reply = await harness.service.handle(
+      .rename(domain: domain, id: id, to: "renamed.o"), file: nil)
+
+    guard case .entry(let entry) = reply else {
+      Issue.record("expected the renamed item, got \(reply)")
+      return
+    }
+    #expect(entry.item.size == 40)
+  }
 }
